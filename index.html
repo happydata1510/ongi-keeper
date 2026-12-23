@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온기 지킴이 · 한파 돌봄 AI</title>
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#fff; --ink:#152033; --sub:#5b6779; --line:#e6e9f0;
+    --brand:#ff6b3d; --navy:#14213d;
+    --ok:#13a46b; --ok-bg:#e6f7ef; --warn:#e59a00; --warn-bg:#fff5da; --bad:#e5383b; --bad-bg:#fdeaea;
+    --c:var(--ok); --cbg:var(--ok-bg);
+    --shadow:0 1px 2px rgba(20,33,61,.05),0 8px 24px rgba(20,33,61,.07);
+  }
+  body[data-level="warn"]{--c:var(--warn);--cbg:var(--warn-bg)}
+  body[data-level="bad"]{--c:var(--bad);--cbg:var(--bad-bg)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  body{background:var(--bg);color:var(--ink);line-height:1.5;word-break:keep-all;
+    font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  button:focus-visible,input:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+
+  header{display:flex;align-items:center;gap:14px;padding:14px 28px;background:var(--navy);color:#fff}
+  .logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#ff9a5a,#ff5630);display:grid;place-items:center;font-size:22px;flex:none}
+  header h1{font-size:19px;letter-spacing:-.02em}
+  header p{font-size:13px;opacity:.72}
+  .live{margin-left:auto;font-size:12px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);white-space:nowrap}
+
+  .tabs{display:none}
+  main{display:grid;grid-template-columns:38fr 62fr;gap:24px;padding:24px 28px 12px;max-width:1700px;margin:0 auto;align-items:start}
+
+  /* 스마트폰 */
+  .phone-wrap{position:sticky;top:16px;display:flex;justify-content:center}
+  .phone{width:370px;max-width:100%;height:min(800px,calc(100vh - 40px));min-height:560px;background:#0d1117;border-radius:52px;padding:11px;
+    box-shadow:0 30px 60px rgba(20,33,61,.28),inset 0 0 0 2px #333b49;position:relative}
+  .screen{height:100%;border-radius:42px;background:#f7f8fb;overflow-y:auto;scrollbar-width:none}
+  .screen::-webkit-scrollbar{display:none}
+  .island{position:absolute;top:21px;left:50%;transform:translateX(-50%);width:104px;height:28px;border-radius:20px;background:#0d1117;z-index:3}
+  .status{display:flex;justify-content:space-between;padding:13px 28px 8px;font-size:13px;font-weight:700;position:sticky;top:0;background:#f7f8fb;z-index:2}
+  .app{padding:14px 16px 24px;display:flex;flex-direction:column;gap:12px}
+  .hello small{color:var(--sub);font-size:14px}
+  .hello h2{font-size:23px;letter-spacing:-.03em;line-height:1.35}
+
+  .state{border-radius:24px;padding:20px;text-align:center;background:var(--cbg);border:2px solid var(--c);transition:.3s}
+  .lights{display:flex;justify-content:center;gap:10px;margin-bottom:8px}
+  .lights i{width:18px;height:18px;border-radius:50%;background:#cfd5de;transition:.3s}
+  body[data-level="ok"] .lights i:nth-child(1){background:var(--ok);box-shadow:0 0 0 5px rgba(19,164,107,.2)}
+  body[data-level="warn"] .lights i:nth-child(2){background:var(--warn);box-shadow:0 0 0 5px rgba(229,154,0,.22)}
+  body[data-level="bad"] .lights i:nth-child(3){background:var(--bad);box-shadow:0 0 0 5px rgba(229,56,59,.2)}
+  .state .label{font-size:26px;font-weight:800;color:var(--c)}
+  .state .num{font-size:58px;font-weight:800;line-height:1.1;letter-spacing:-.04em}
+  .state .num span{font-size:16px;font-weight:600;color:var(--sub);letter-spacing:0}
+  .state p{font-size:17px;font-weight:600}
+
+  .box{background:#fff;border-radius:20px;padding:16px;box-shadow:var(--shadow)}
+  .box h3{font-size:15px;margin-bottom:10px}
+  .todo{list-style:none;display:flex;flex-direction:column;gap:8px}
+  .todo li{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:#f4f6fa;font-size:17px;font-weight:600}
+  .todo li span{font-size:24px}
+  .big{width:100%;min-height:58px;border-radius:18px;font-size:19px;font-weight:800}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fine{background:var(--ok-bg);color:#087a4d;border:2px solid #b9e8d3}
+  .help{background:var(--bad);color:#fff;box-shadow:0 8px 18px rgba(229,56,59,.3)}
+  .speak{background:var(--navy);color:#fff;font-size:17px}
+  .toast{font-size:15px;font-weight:700;text-align:center;padding:12px;border-radius:14px;background:#eaf0ff;color:#2446a6}
+  .reasons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .reasons button{min-height:52px;border-radius:14px;background:#f4f6fa;font-size:16px;font-weight:700;border:2px solid transparent}
+  .reasons button[aria-pressed="true"]{border-color:var(--brand);background:#fff1ec}
+
+  /* 상황판 */
+  .dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
+  .card{background:var(--card);border-radius:20px;padding:20px 22px;box-shadow:var(--shadow);border:1px solid var(--line);min-width:0}
+  .wide{grid-column:1/-1}
+  .card h3{font-size:15px;letter-spacing:-.01em;margin-bottom:14px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .card h3 small{font-weight:500;font-size:12px;color:var(--sub)}
+  .scen{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .scen button{background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 16px;text-align:left;box-shadow:var(--shadow);transition:.15s}
+  .scen button:hover{transform:translateY(-2px)}
+  .scen b{display:block;font-size:17px}
+  .scen small{color:var(--sub);font-size:13px}
+  .scen button[aria-pressed="true"]{border-color:var(--c);background:var(--cbg)}
+  .verdict{display:flex;gap:20px;align-items:center;border-left:8px solid var(--c)}
+  .ring{width:104px;height:104px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#e9ecf2 0)}
+  .ring div{width:80px;height:80px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:30px;font-weight:800}
+  .pill{display:inline-block;padding:4px 12px;border-radius:99px;background:var(--cbg);color:var(--c);font-weight:800;font-size:13px}
+  .verdict h2{font-size:21px;letter-spacing:-.02em;margin:6px 0 2px}
+  .verdict p{color:var(--sub);font-size:14px}
+
+  .row{margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  .row .top{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:6px}
+  .row .top b{font-variant-numeric:tabular-nums}
+  .track{height:11px;border-radius:9px;background:#edf0f5;overflow:hidden}
+  .fill{height:100%;border-radius:9px;transition:width .3s}
+  input[type=range]{width:100%;accent-color:var(--brand);height:26px}
+  .switch{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:700;padding:10px 12px;border-radius:12px;background:var(--bad-bg);color:#a8191c;cursor:pointer}
+  .switch input{width:18px;height:18px;accent-color:var(--bad)}
+  svg{display:block;width:100%;height:auto}
+  .actions{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .actions li{background:#f6f7fb;border-radius:14px;padding:14px;font-size:14px}
+  .actions b{display:block;font-size:15px;margin-bottom:2px}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 20px 24px}
+
+  @media (max-width:1250px) and (min-width:901px){
+    .dash{grid-template-columns:minmax(0,1fr)}
+    .actions{grid-template-columns:1fr}
+  }
+  @media (max-width:900px){
+    header{padding:12px 16px}
+    header p,.live{display:none}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:10}
+    .tabs button{min-height:48px;border-radius:14px;background:#e4e8f0;font-weight:800}
+    .tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
+    main{display:block;padding:4px 12px 12px}
+    body[data-tab="app"] .dash, body[data-tab="ai"] .phone-wrap{display:none}
+    .phone-wrap{position:static}
+    .phone{width:100%;max-width:460px;height:auto;min-height:0;padding:0;background:none;box-shadow:none;border-radius:0}
+    .screen{border-radius:24px;overflow:visible}
+    .island,.status{display:none}
+    .dash{grid-template-columns:minmax(0,1fr)}
+    .actions{grid-template-columns:1fr}
+    .card{padding:16px}
+  }
+  @media (max-width:520px){
+    .scen{gap:8px}
+    .scen button{padding:10px;text-align:center}
+    .scen b{font-size:14px}
+    .verdict{gap:12px}
+    .ring{width:84px;height:84px}
+    .ring div{width:64px;height:64px;font-size:24px}
+    .verdict h2{font-size:17px}
+  }
+</style>
+</head>
+<body data-level="ok" data-tab="app">
+
+<header>
+  <div class="logo" aria-hidden="true">🏠</div>
+  <div>
+    <h1>온기 지킴이</h1>
+    <p>춥게 지내시는 이유까지 살피는 한파 돌봄 AI</p>
+  </div>
+  <div class="live">● 시연 모드 · 가상 데이터</div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="화면 전환">
+  <button role="tab" data-t="app" aria-selected="true">📱 시민 앱</button>
+  <button role="tab" data-t="ai" aria-selected="false">🖥️ AI 분석판</button>
+</nav>
+
+<main>
+  <!-- 시민 앱 -->
+  <section class="phone-wrap" aria-label="시민 앱 화면">
+    <div class="phone">
+      <div class="island" aria-hidden="true"></div>
+      <div class="screen">
+        <div class="status" aria-hidden="true"><span>9:41</span><span>●●● 🔋</span></div>
+        <div class="app">
+          <div class="hello">
+            <small id="weather"></small>
+            <h2>박순자 어르신,<br>오늘도 따뜻하게 지내세요</h2>
+          </div>
+          <div class="state" aria-live="polite">
+            <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="label" id="pLabel"></div>
+            <div class="num"><b id="pScore"></b> <span>/ 100 추위 위험 점수</span></div>
+            <p id="pMsg"></p>
+          </div>
+          <button class="big speak" id="speak">🔊 소리로 들려드릴게요</button>
+          <div class="box">
+            <h3>지금 할 일 3가지</h3>
+            <ul class="todo" id="todo"></ul>
+          </div>
+          <div class="box" id="reasonBox" hidden>
+            <h3>난방을 줄이신 이유가 있나요?</h3>
+            <div class="reasons" id="reasons">
+              <button data-r="cost" aria-pressed="false">💸 난방비 걱정</button>
+              <button data-r="broken" aria-pressed="false">🔧 보일러 고장</button>
+              <button data-r="sick" aria-pressed="false">🤒 몸이 아파요</button>
+              <button data-r="out" aria-pressed="false">🚶 밖에 있었어요</button>
+            </div>
+          </div>
+          <div class="pair">
+            <button class="big fine" id="fine">🙂 괜찮아요</button>
+            <button class="big help" id="help">🆘 도와주세요</button>
+          </div>
+          <div class="toast" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI 상황판 -->
+  <section class="dash" aria-label="AI 도시 분석 상황판">
+    <div class="scen wide" id="scen">
+      <button data-s="0" aria-pressed="true"><b>🟢 평상시</b><small>예상 21점</small></button>
+      <button data-s="1" aria-pressed="false"><b>🟡 주의 필요</b><small>예상 55점</small></button>
+      <button data-s="2" aria-pressed="false"><b>🔴 긴급 상황</b><small>예상 81점</small></button>
+    </div>
+
+    <div class="card verdict wide">
+      <div class="ring" id="ring"><div id="aScore"></div></div>
+      <div>
+        <span class="pill" id="aPill"></span>
+        <h2 id="aLine"></h2>
+        <p id="aWhy"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>현장 상황 조절 <small>막대를 밀어보세요</small></h3>
+      <div class="row"><div class="top"><label for="temp">🌡️ 바깥 기온</label><b id="vTemp"></b></div><input type="range" id="temp" min="-15" max="5" value="1"></div>
+      <div class="row"><div class="top"><label for="heat">🔥 난방 사용 감소</label><b id="vHeat"></b></div><input type="range" id="heat" min="0" max="70" value="10"></div>
+      <div class="row"><div class="top"><label for="bodyc">💊 몸 상태</label><b id="vBody"></b></div><input type="range" id="bodyc" min="0" max="3" value="1"></div>
+      <div class="row"><div class="top"><label for="contact">📞 마지막 연락 후</label><b id="vContact"></b></div><input type="range" id="contact" min="0" max="48" value="6"></div>
+      <label class="switch"><input type="checkbox" id="emer">긴급 증상: 말이 어눌하고 의식이 흐림</label>
+    </div>
+
+    <div class="card">
+      <h3>AI 판단 점수표 <small>총 100점</small></h3>
+      <div id="bars"></div>
+    </div>
+
+    <div class="card">
+      <h3>최근 7일 난방 사용량 <small>본인 평소 = 100</small></h3>
+      <svg id="chart" viewBox="0 0 320 180" role="img" aria-label="최근 7일 난방 사용량 그래프"></svg>
+    </div>
+
+    <div class="card">
+      <h3>우리 동네 돌봄 지도 <small>가상 지도</small></h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="어르신 댁, 주민센터, 한파쉼터 위치를 보여주는 가상 지도">
+        <rect width="320" height="180" rx="14" fill="#eef1f6"/>
+        <path d="M0 62H320M0 128H320M92 0V180M218 0V180" stroke="#fff" stroke-width="14"/>
+        <rect x="108" y="76" width="94" height="38" rx="8" fill="#d9eedd"/>
+        <text x="155" y="99" font-size="10" text-anchor="middle" fill="#4c7a57">온기공원</text>
+        <path d="M46 98V62H218V30H258" fill="none" stroke="#3b6fe0" stroke-width="3" stroke-dasharray="6 5"/>
+        <circle cx="46" cy="98" r="19" style="fill:var(--c);opacity:.22"/>
+        <circle cx="46" cy="98" r="9" style="fill:var(--c)"/>
+        <text x="46" y="156" font-size="11" font-weight="700" text-anchor="middle" fill="#152033">어르신 댁</text>
+        <circle cx="262" cy="30" r="9" fill="#14213d"/>
+        <text x="262" y="52" font-size="11" font-weight="700" text-anchor="middle" fill="#152033">주민센터</text>
+        <circle cx="262" cy="148" r="9" fill="#ff6b3d"/>
+        <text x="262" y="170" font-size="11" font-weight="700" text-anchor="middle" fill="#152033">한파쉼터</text>
+      </svg>
+    </div>
+
+    <div class="card wide">
+      <h3>담당자 추천 행동 <small id="reasonTag"></small></h3>
+      <ul class="actions" id="actions"></ul>
+    </div>
+  </section>
+</main>
+
+<footer>가상 데이터를 사용한 시연입니다. 점수표는 팀의 초기 가설이며 의학적 검증을 거치지 않았습니다. 실제 전화·119 신고는 연결되지 않습니다.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const bodyText = ['지병 없음','지병 1개','지병 2개+ 또는 수면제','오늘 어지럼·기운 없음'];
+const scenarios = [
+  {temp:1,  heat:10, bodyc:1, contact:6},
+  {temp:-7, heat:30, bodyc:2, contact:24},
+  {temp:-13,heat:60, bodyc:2, contact:39}
+];
+const levels = {
+  ok:{label:'평안해요', tag:'평상시', msg:'평소처럼 지내고 계세요', line:'지금은 평소와 비슷합니다. 정기 안부 확인을 유지하세요',
+      todo:[['🍵','따뜻한 물 드시기'],['🌡️','실내 온도 확인하기'],['📅','내일 날씨 보기']],
+      act:[['정기 안부 확인','예정된 날짜에 전화드리기'],['날씨 알림','내일 기온이 내려가면 미리 안내'],['난방 살피기','평소 사용량과 계속 비교']]},
+  warn:{label:'조심하세요', tag:'주의 필요', msg:'보일러를 켜고 따뜻하게 입어 주세요', line:'오늘 안에 전화해 난방 상황을 확인하세요',
+      todo:[['🔥','보일러 켜기'],['🧦','양말·겉옷 챙겨 입기'],['📞','생활지원사 전화 받기']],
+      act:[['오늘 안에 전화','목소리와 몸 상태 확인'],['난방 이유 확인','난방비·고장·건강 중 무엇인지'],['쉼터 안내','가까운 한파쉼터 알려드리기']]},
+  bad:{label:'위험해요', tag:'긴급 상황', msg:'지금 몸을 감싸고 도움을 요청하세요', line:'지금 바로 연락하세요. 안 받으면 방문하세요',
+      todo:[['🧥','겉옷·이불로 몸 감싸기'],['🆘','아래 도움 버튼 누르기'],['📱','전화 옆에서 기다리기']],
+      act:[['즉시 전화','연결되지 않으면 바로 방문'],['현장 확인','실내 온도와 건강 상태 살피기'],['임시 난방','난방용품 전달, 쉼터 이동 지원']]}
+};
+const emergency = {label:'119가 필요해요', msg:'가만히 계세요. 바로 119에 알려야 해요', line:'긴급 증상입니다. 점수와 상관없이 119에 신고하세요',
+  todo:[['🚑','119에 도움 요청하기'],['🧥','이불로 몸 감싸기'],['🚪','문을 열 수 있으면 열어두기']],
+  act:[['119 신고','점수보다 증상이 먼저입니다'],['동시 방문','가장 가까운 담당자 출동'],['보호자 연락','등록된 가족에게 알리기']]};
+const reasons = {
+  cost:{name:'난방비 걱정', act:[['에너지바우처 안내','대상 여부 확인 후 신청 돕기'],['난방비 지원 연결','지자체·복지관 지원 찾기'],['임시 난방용품','담요·내복 먼저 전달']]},
+  broken:{name:'보일러 고장', act:[['수리 연결','지역 수리 지원 접수'],['임시 난방용품','수리 전까지 사용'],['쉼터 이동','밤새 고치기 어려우면 안내']]},
+  sick:{name:'몸이 아픔', act:[['건강 확인','체온·말투·복용약 확인'],['방문 우선순위 올리기','담당자 먼저 방문'],['의료 연계','필요하면 병원·119 연결']]},
+  out:{name:'외출', act:[['귀가 확인','귀가 후 다시 안부 확인'],['사용량 재확인','1시간 뒤 다시 비교'],['외출 안전 안내','빙판·방한 안내']]}
+};
+let reason = null, current = {};
+
+function compute(){
+  const temp=+$('temp').value, heat=+$('heat').value, bodyc=+$('bodyc').value, contact=+$('contact').value;
+  const parts = [
+    ['🔥 난방 포기 신호', Math.round(Math.min(35, heat*.5)), 35, '#ff6b3d'],
+    ['💊 몸의 취약도', bodyc*10, 30, '#8b5cf6'],
+    ['🌡️ 한파 강도', Math.max(0, Math.min(20, 5-temp)), 20, '#3b82f6'],
+    ['📞 연락 공백', Math.min(15, Math.floor(contact/3)), 15, '#14b8a6']
+  ];
+  return {temp,heat,bodyc,contact,parts,score:parts.reduce((s,p)=>s+p[1],0)};
+}
+
+const listItems = (arr) => arr.map(([t,d]) => `<li><b>${t}</b>${d}</li>`).join('');
+
+function render(){
+  const s = compute(), em = $('emer').checked;
+  const level = em || s.score>=70 ? 'bad' : s.score>=40 ? 'warn' : 'ok';
+  const v = em ? {...levels.bad, ...emergency} : levels[level];
+  document.body.dataset.level = level;
+
+  $('vTemp').textContent = (s.temp<0 ? '영하 '+(-s.temp) : s.temp===0 ? '0' : '영상 '+s.temp)+'도';
+  $('vHeat').textContent = s.heat+'%';
+  $('vBody').textContent = bodyText[s.bodyc];
+  $('vContact').textContent = s.contact+'시간';
+
+  $('weather').textContent = '온기동 · 오늘 ' + $('vTemp').textContent;
+  $('pLabel').textContent = v.label;
+  $('pScore').textContent = $('aScore').textContent = s.score;
+  $('pMsg').textContent = v.msg;
+  $('todo').innerHTML = v.todo.map(([i,t]) => `<li><span aria-hidden="true">${i}</span>${t}</li>`).join('');
+  $('reasonBox').hidden = level==='ok' || em;
+  if (level==='ok') reason = null;
+  document.querySelectorAll('#reasons button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r===reason));
+
+  $('ring').style.setProperty('--p', s.score);
+  $('aPill').textContent = em ? '긴급 증상 · 예외 규칙' : v.tag;
+  $('aLine').textContent = v.line;
+  const top = [...s.parts].sort((a,b) => b[1]/b[2]-a[1]/a[2])[0];
+  $('aWhy').textContent = `난방 사용이 평소보다 ${s.heat}% 줄었습니다. 배점 대비 가장 높은 요소는 '${top[0].slice(top[0].indexOf(' ')+1)}'입니다.`;
+
+  $('bars').innerHTML = s.parts.map(([n,p,max,c]) =>
+    `<div class="row"><div class="top"><span>${n}</span><b>${p} / ${max}점</b></div><div class="track"><div class="fill" style="width:${p/max*100}%;background:${c}"></div></div></div>`).join('');
+
+  const picked = !em && reason ? reasons[reason] : null;
+  $('actions').innerHTML = listItems(picked ? picked.act : v.act);
+  $('reasonTag').textContent = picked ? '어르신이 답한 이유: '+picked.name : '';
+
+  drawChart(s.heat);
+  current = {v, temp:$('vTemp').textContent};
+}
+
+function drawChart(heat){
+  const today = 100-heat;
+  const data = [99,102,98, 100-heat*.2, 100-heat*.45, 100-heat*.7, today];
+  const y = v => 150 - v*1.2;
+  let out = `<line x1="8" x2="312" y1="${y(100)}" y2="${y(100)}" stroke="#94a0b4" stroke-dasharray="5 4"/><text x="312" y="${y(100)-6}" font-size="10" text-anchor="end" fill="#5b6779">평소</text>`;
+  data.forEach((v,i) => {
+    const x = 16+i*43;
+    out += `<rect x="${x}" y="${y(v)}" width="28" height="${v*1.2}" rx="6" style="fill:${i===6?'var(--c)':'#c9d2e3'}"/>`
+      + `<text x="${x+14}" y="168" font-size="10" text-anchor="middle" fill="#5b6779">${i===6?'오늘':(6-i)+'일 전'}</text>`;
+  });
+  out += `<text x="${16+6*43+14}" y="${y(today)+14}" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">${today}</text>`;
+  $('chart').innerHTML = out;
+}
+
+function hideToast(){ $('toast').hidden = true; }
+function toast(t){ $('toast').textContent = t; $('toast').hidden = false; }
+function markScenario(i){ document.querySelectorAll('#scen button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s===i)); }
+
+$('scen').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const [k,val] of Object.entries(scenarios[+b.dataset.s])) $(k).value = val;
+  $('emer').checked = false; reason = null;
+  markScenario(+b.dataset.s); hideToast(); render();
+});
+['temp','heat','bodyc','contact','emer'].forEach(id => $(id).addEventListener('input', () => { markScenario(-1); hideToast(); render(); }));
+$('reasons').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  reason = b.dataset.r; render(); toast('답변을 담당자 화면에 전달했어요 (시연)');
+});
+$('fine').addEventListener('click', () => toast('괜찮다고 기록했어요 (시연)'));
+$('help').addEventListener('click', () => toast('담당자에게 알렸어요 (시연: 실제 연락은 되지 않아요)'));
+$('speak').addEventListener('click', () => {
+  if (!('speechSynthesis' in window)) return toast('이 브라우저는 읽어주기를 지원하지 않아요');
+  const {v, temp} = current;
+  const u = new SpeechSynthesisUtterance(`박순자 어르신, 오늘은 ${temp}예요. ${v.msg}. 할 일은, ${v.todo.map(t=>t[1]).join(', ')}입니다.`);
+  u.lang = 'ko-KR'; u.rate = .9;
+  u.onerror = e => { if (e.error!=='canceled' && e.error!=='interrupted') toast('소리를 낼 수 없어요. 기기 음성을 확인해 주세요'); };
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+});
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.body.dataset.tab = b.dataset.t;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x===b));
+  scrollTo(0,0);
+});
+render();
+</script>
+</body>
+</html>
